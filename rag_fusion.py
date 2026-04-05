@@ -31,38 +31,42 @@ class RAGFusion:
     a final response.
     """
     
-    def __init__(self, 
+    def __init__(self,
                 retriever: BaseRetriever,
                 llm_chain: Runnable | None = None,
-                num_subqueries: int = 3):
-        
+                num_subqueries: int = 3,
+                k: int = 5):
+
         self.retriever = retriever
         self.llm_chain = llm_chain
         self.num_subqueries = num_subqueries
+        self.k = k
 
 
     @classmethod
     def from_retrievers(cls,
                         base_retrievers: list[BaseRetriever],
-                        weights: list[float] | None = None):
-        
+                        weights: list[float] | None = None,
+                        k: int = 5):
+
         if not base_retrievers:
             raise ValueError("At least one retriever must be provided.")
-        
+
         if not isinstance(base_retrievers, list):
             raise ValueError("base_retrievers must be a list of retriever instances.")
-        
+
         ensemble = EnsembleRetriever(retrievers=base_retrievers, weights=weights)
-        
-        return cls(retriever=ensemble)
+
+        return cls(retriever=ensemble, k=k)
     
     
     @classmethod
     def from_llm(cls,
                 llm,
                 retriever: BaseRetriever,
-                num_subqueries: int = 3):
-        
+                num_subqueries: int = 3,
+                k: int = 5):
+
         # create the prompt template for generating sub-queries
         prompt = ChatPromptTemplate(
             messages=[
@@ -71,14 +75,14 @@ class RAGFusion:
             ],
             input_variables=["main_query", "num_subqueries"]
         )
-        
+
         # use the llm with structured output to generate sub-queries
         structured_llm = llm.with_structured_output(SubQuerySchema)
-        
+
         # create the chain
         llm_chain = prompt | structured_llm
-        
-        return cls(retriever=retriever, llm_chain=llm_chain, num_subqueries=num_subqueries)
+
+        return cls(retriever=retriever, llm_chain=llm_chain, num_subqueries=num_subqueries, k=k)
     
 
     def _retrieve_documents(self, query: str) -> list[Document]:
@@ -144,6 +148,6 @@ class RAGFusion:
             logger.info(f"Retrieved documents per sub-query: {[[doc.page_content[0:50] for doc in docs] for docs in all_retrieved_docs]}")
 
             fused_docs = self._reciprocal_rank_fusion(all_retrieved_docs)
-            return fused_docs
+            return fused_docs[:self.k]
         else:
-            return self._retrieve_documents(query)
+            return self._retrieve_documents(query)[:self.k]
