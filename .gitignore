@@ -214,3 +214,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# PDF generation script (utility, not part of the demo)
+generate_pdf.py

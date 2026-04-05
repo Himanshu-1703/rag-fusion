@@ -9,3 +9,4 @@ python-dotenv
 ipykernel
 pypdf
 chromadb
+fpdf2
