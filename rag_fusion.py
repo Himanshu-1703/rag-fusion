@@ -17,6 +17,7 @@ if not logger.handlers:
     _file_handler.setFormatter(logging.Formatter("%(asctime)s - %(levelname)s - %(message)s"))
     logger.addHandler(_file_handler)
 
+
 class SubQuerySchema(BaseModel):
     
     sub_queries: list[str] = Field(..., description="List of sub-queries to be generated from the main query.")
@@ -107,31 +108,34 @@ class RAGFusion:
         return result.sub_queries
     
     
-    def _reciprocal_rank_fusion(self, retrieved_docs: list[list[Document]]) -> list[Document]:
+    def _reciprocal_rank_fusion(self, retrieved_docs: list[list[Document]]) -> list[Document]:  # [[retrieved_docs_sub_query_1], [retrieved_docs_sub_query_2], [retrieved_docs_sub_query_3]]
         """
         Internal method to perform Reciprocal Rank Fusion (RRF) on the retrieved documents.
         This is a simple implementation that ranks documents based on their relevance scores.
         """
         
-        doc_scores: dict[str, tuple[float, Document]] = {}
+        doc_scores: dict[str, tuple[float, Document]] = {}  # {"doc_text": (rrf_score, doc_object)}
 
         for retrieved_set in retrieved_docs:
-            for rank, doc in enumerate(retrieved_set, start=1):
+            for rank, doc in enumerate(retrieved_set, start=1): # [doc_2, doc_4, doc_1] doc_2 --> 1, doc_4 --> 2, doc_1 --> 3
                 
                 # RRF contribution from this retriever for this document
                 rrf_score = 1.0 / (rank + 60)
                 key = doc.page_content
                 
-                if key in doc_scores:   # if doc is in dict
+                if key in doc_scores:   # if doc is in dict {"key": (rrf_score, doc_object)}
                     # Add contribution to existing score
                     prev_score, prev_doc = doc_scores[key]  # fetching score and doc object
                     doc_scores[key] = (prev_score + rrf_score, prev_doc)  # updating score and creating the tuple again
                 else:
-                    doc_scores[key] = (rrf_score, doc)
-
+                    doc_scores[key] = (rrf_score, doc) # {"key": (rrf_score, doc_object)}
+        
         # Sort by accumulated score descending and return the documents
         docs_with_scores = doc_scores.values()
         sorted_docs = sorted(docs_with_scores, key=lambda x: x[0], reverse=True)
+        
+        # log the sorted results
+        logger.info(f"RRF Scores with documents: {docs_with_scores}")
         
         return [doc for _, doc in sorted_docs]
     
